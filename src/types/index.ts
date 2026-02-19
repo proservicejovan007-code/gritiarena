@@ -1,9 +1,21 @@
+/** Structured stats for a fighter — matches Excel import schema */
+export interface FighterStats {
+  strikesLandedPerMin: number;
+  strikingAccuracy: number;
+  takedownAvg: number;
+  takedownDefense: number;
+  submissionAvg: number;
+  reach: number;
+  stance: "Orthodox" | "Southpaw" | "Switch";
+  age: number;
+}
+
 export interface Fighter {
   id: string;
   name: string;
   division: string;
   record: string;
-  stats: Record<string, unknown>;
+  stats: FighterStats;
   summary: string;
   lastImport: string;
 }
@@ -64,6 +76,8 @@ export interface MemoryEntry {
   id: string;
   modelId: string;
   content: string;
+  reflectionText: string;
+  adjustmentNotes: string;
   timestamp: string;
   decayed: boolean;
 }
