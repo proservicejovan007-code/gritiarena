@@ -1,0 +1,341 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 20% 7%;
+    --foreground: 210 20% 92%;
+
+    --card: 220 18% 10%;
+    --card-foreground: 210 20% 92%;
+
+    --popover: 220 18% 10%;
+    --popover-foreground: 210 20% 92%;
+
+    --primary: 187 80% 48%;
+    --primary-foreground: 220 20% 7%;
+
+    --secondary: 220 16% 14%;
+    --secondary-foreground: 210 20% 80%;
+
+    --muted: 220 14% 16%;
+    --muted-foreground: 215 12% 50%;
+
+    --accent: 40 90% 55%;
+    --accent-foreground: 220 20% 7%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 220 14% 18%;
+    --input: 220 14% 18%;
+    --ring: 187 80% 48%;
+
+    --radius: 0.75rem;
+
+    --sidebar-background: 220 20% 5%;
+    --sidebar-foreground: 210 15% 70%;
+    --sidebar-primary: 187 80% 48%;
+    --sidebar-primary-foreground: 220 20% 7%;
+    --sidebar-accent: 220 16% 12%;
+    --sidebar-accent-foreground: 210 20% 92%;
+    --sidebar-border: 220 14% 14%;
+    --sidebar-ring: 187 80% 48%;
+
+    /* Arena-specific tokens */
+    --arena-surface: 220 18% 9%;
+    --arena-surface-elevated: 220 16% 12%;
+    --arena-glow: 187 80% 48%;
+    --arena-gold: 40 90% 55%;
+    --arena-success: 142 70% 45%;
+    --arena-warning: 38 92% 50%;
+    --arena-danger: 0 72% 51%;
+    --arena-confidence-high: 142 70% 45%;
+    --arena-confidence-mid: 38 92% 50%;
+    --arena-confidence-low: 0 72% 51%;
+  }
+
+  .dark {
+    --background: 220 20% 7%;
+    --foreground: 210 20% 92%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-bold tracking-tight;
+  }
+
+  code,
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+@layer components {
+
+  /* ─── Card System ─────────────────────────────────────────── */
+  .arena-card {
+    @apply bg-card border border-border rounded-2xl p-5 shadow-lg;
+  }
+
+  .arena-card-elevated {
+    @apply bg-[hsl(var(--arena-surface-elevated))] border border-border rounded-2xl p-5;
+    box-shadow: 0 4px 24px -4px hsl(var(--arena-glow) / 0.06);
+  }
+
+  .arena-card-glow {
+    @apply bg-[hsl(var(--arena-surface-elevated))] border border-primary/20 rounded-2xl p-5;
+    box-shadow:
+      0 4px 24px -4px hsl(var(--arena-glow) / 0.08),
+      0 0 0 1px hsl(var(--arena-glow) / 0.05),
+      inset 0 1px 0 0 hsl(var(--arena-glow) / 0.04);
+    transition: box-shadow 0.4s ease, border-color 0.4s ease;
+  }
+
+  .arena-card-glow:hover {
+    box-shadow:
+      0 8px 40px -8px hsl(var(--arena-glow) / 0.15),
+      0 0 0 1px hsl(var(--arena-glow) / 0.1),
+      inset 0 1px 0 0 hsl(var(--arena-glow) / 0.06);
+    border-color: hsl(var(--primary) / 0.3);
+  }
+
+  .arena-card-interactive {
+    @apply arena-card cursor-pointer transition-all duration-300;
+  }
+
+  .arena-card-interactive:hover {
+    @apply border-primary/25 -translate-y-0.5;
+    box-shadow:
+      0 8px 32px -8px hsl(var(--arena-glow) / 0.12),
+      0 0 0 1px hsl(var(--arena-glow) / 0.06);
+  }
+
+  /* ─── Badge System ────────────────────────────────────────── */
+  .arena-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold font-mono uppercase tracking-wider;
+  }
+
+  .arena-badge-primary {
+    @apply arena-badge bg-primary/15 text-primary;
+  }
+
+  .arena-badge-gold {
+    @apply arena-badge bg-[hsl(var(--arena-gold)/0.15)] text-[hsl(var(--arena-gold))];
+  }
+
+  .arena-badge-success {
+    @apply arena-badge bg-[hsl(var(--arena-success)/0.15)] text-[hsl(var(--arena-success))];
+  }
+
+  .arena-badge-danger {
+    @apply arena-badge bg-[hsl(var(--arena-danger)/0.15)] text-[hsl(var(--arena-danger))];
+  }
+
+  .arena-badge-muted {
+    @apply arena-badge bg-muted text-muted-foreground;
+  }
+
+  .arena-badge-warning {
+    @apply arena-badge bg-[hsl(var(--arena-warning)/0.15)] text-[hsl(var(--arena-warning))];
+  }
+
+  /* ─── Typography ──────────────────────────────────────────── */
+  .arena-section-title {
+    @apply text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3;
+  }
+
+  .arena-page-title {
+    @apply text-3xl font-extrabold tracking-tight;
+  }
+
+  .arena-page-subtitle {
+    @apply text-sm text-muted-foreground mt-1 leading-relaxed;
+  }
+
+  .arena-label {
+    @apply text-[10px] font-semibold uppercase tracking-widest text-muted-foreground;
+  }
+
+  .arena-value {
+    @apply text-sm font-semibold text-foreground mt-0.5;
+  }
+
+  /* ─── Inputs ──────────────────────────────────────────────── */
+  .arena-input {
+    @apply bg-secondary border-border focus:border-primary focus:ring-1 focus:ring-primary/30 transition-colors;
+  }
+
+  /* ─── Glow & Effects ──────────────────────────────────────── */
+  .arena-glow-border {
+    @apply border border-primary/20;
+    box-shadow: 0 0 20px -8px hsl(var(--arena-glow) / 0.15);
+  }
+
+  .arena-glow-text {
+    text-shadow: 0 0 20px hsl(var(--arena-glow) / 0.3);
+  }
+
+  /* ─── Stat Bar (for fighter profiles) ─────────────────────── */
+  .arena-stat-bar {
+    @apply h-2 rounded-full bg-secondary overflow-hidden;
+  }
+
+  .arena-stat-bar-fill {
+    @apply h-full rounded-full transition-all duration-700 ease-out;
+    background: linear-gradient(90deg,
+        hsl(var(--arena-glow) / 0.7),
+        hsl(var(--arena-glow)));
+  }
+
+  .arena-stat-bar-fill-gold {
+    @apply h-full rounded-full transition-all duration-700 ease-out;
+    background: linear-gradient(90deg,
+        hsl(var(--arena-gold) / 0.7),
+        hsl(var(--arena-gold)));
+  }
+
+  .arena-stat-bar-fill-success {
+    @apply h-full rounded-full transition-all duration-700 ease-out;
+    background: linear-gradient(90deg,
+        hsl(var(--arena-success) / 0.7),
+        hsl(var(--arena-success)));
+  }
+
+  /* ─── Status Indicators ───────────────────────────────────── */
+  .arena-status-dot {
+    @apply w-2.5 h-2.5 rounded-full shrink-0;
+  }
+
+  .arena-status-idle {
+    @apply arena-status-dot bg-[hsl(var(--arena-success))];
+    box-shadow: 0 0 6px hsl(var(--arena-success) / 0.4);
+  }
+
+  .arena-status-running {
+    @apply arena-status-dot bg-[hsl(var(--arena-warning))] animate-pulse;
+    box-shadow: 0 0 6px hsl(var(--arena-warning) / 0.4);
+  }
+
+  .arena-status-error {
+    @apply arena-status-dot bg-[hsl(var(--arena-danger))];
+    box-shadow: 0 0 6px hsl(var(--arena-danger) / 0.4);
+  }
+
+  /* ─── Divider ─────────────────────────────────────────────── */
+  .arena-divider {
+    @apply border-t border-border/50 my-4;
+  }
+
+  /* ─── Breadcrumb ──────────────────────────────────────────── */
+  .arena-breadcrumb {
+    @apply flex items-center gap-2 text-xs text-muted-foreground font-mono;
+  }
+
+  .arena-breadcrumb-item {
+    @apply cursor-pointer hover:text-primary transition-colors;
+  }
+
+  .arena-breadcrumb-active {
+    @apply text-foreground font-semibold;
+  }
+
+  .arena-breadcrumb-separator {
+    @apply text-muted-foreground/40 select-none;
+  }
+}
+
+/* ─── Smooth reveal animation ───────────────────────────────── */
+@keyframes reveal-up {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-reveal-up {
+  animation: reveal-up 0.5s ease-out both;
+}
+
+/* Stagger children */
+.stagger-children>* {
+  animation: reveal-up 0.4s ease-out both;
+}
+
+.stagger-children>*:nth-child(1) {
+  animation-delay: 0ms;
+}
+
+.stagger-children>*:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.stagger-children>*:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.stagger-children>*:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.stagger-children>*:nth-child(5) {
+  animation-delay: 240ms;
+}
+
+.stagger-children>*:nth-child(6) {
+  animation-delay: 300ms;
+}
+
+.stagger-children>*:nth-child(7) {
+  animation-delay: 360ms;
+}
+
+.stagger-children>*:nth-child(8) {
+  animation-delay: 420ms;
+}
+
+/* ─── Scrollbar styling ─────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted));
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}

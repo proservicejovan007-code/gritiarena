@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── FIGHTERS ────────────────────────────────────────────────────────
+// The core asset. Stats are JSONB to allow flexible schemas (UFC vs PFL).
+model Fighter {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  division  String
+  record    String
+  stance    String?
+  stats     Json     // { slpm: 4.5, tdAvg: 2.1, ... }
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relationships
+  fightsA Fight[] @relation("FighterA")
+  fightsB Fight[] @relation("FighterB")
+
+  @@map("fighters")
+  @@index([name])
+}
+
+// ─── EVENTS ──────────────────────────────────────────────────────────
+// A real-world event (e.g. UFC 300)
+model Event {
+  id        String   @id @default(uuid())
+  name      String
+  date      DateTime
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  fights    Fight[]
+  batches   PredictionBatch[]
+
+  @@map("events")
+}
+
+// ─── FIGHTS ──────────────────────────────────────────────────────────
+// A specific matchup on an event.
+model Fight {
+  id        String   @id @default(uuid())
+  eventId   String   @map("event_id")
+  fighterAId String  @map("fighter_a_id")
+  fighterBId String  @map("fighter_b_id")
+  
+  // Betting / Market Data (Static Placeholders)
+  moneylineA Int?    @map("moneyline_a") // e.g. -150
+  moneylineB Int?    @map("moneyline_b") // e.g. +130
+  impliedProbA Float? @map("implied_prob_a") // 0.60
+  impliedProbB Float? @map("implied_prob_b") // 0.40
+  
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  event    Event   @relation(fields: [eventId], references: [id])
+  fighterA Fighter @relation("FighterA", fields: [fighterAId], references: [id])
+  fighterB Fighter @relation("FighterB", fields: [fighterBId], references: [id])
+  
+  predictions Prediction[]
+
+  @@map("fights")
+  @@unique([eventId, fighterAId, fighterBId]) // Prevent duplicate fights on same card
+}
+
+// ─── AI MODELS ───────────────────────────────────────────────────────
+// Configuration for the prediction engines.
+model AIModel {
+  id          String   @id @default(uuid())
+  key         String   @unique // "gpt-4-turbo", "claude-3-opus"
+  name        String
+  provider    String   // "openai", "anthropic"
+  version     String   // "v1.0.0"
+  isActive    Boolean  @default(true) @map("is_active")
+  memoryLimit Int      @default(10) @map("memory_limit")
+  
+  batches     PredictionBatch[]
+  prompts     Prompt[]
+
+  @@map("ai_models")
+}
+
+// ─── PROMPTS ─────────────────────────────────────────────────────────
+// Immutable prompt registry.
+model Prompt {
+  id        String   @id @default(uuid())
+  modelId   String   @map("model_id")
+  version   String   // "v1.0.1"
+  template  String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  model     AIModel @relation(fields: [modelId], references: [id])
+  batches   PredictionBatch[]
+
+  @@map("prompts")
+  @@unique([modelId, version]) // Prevent duplicate versions
+}
+
+// ─── PREDICTION BATCHES ──────────────────────────────────────────────
+// Represents a single "Run Arena" execution.
+model PredictionBatch {
+  id        String   @id @default(uuid())
+  eventId   String   @map("event_id")
+  modelId   String   @map("model_id")
+  promptId  String   @map("prompt_id")
+  status    String   // "PENDING", "PROCESSING", "COMPLETED", "FAILED"
+  
+  timestamp DateTime @default(now())
+  
+  // Relations
+  event     Event   @relation(fields: [eventId], references: [id])
+  model     AIModel @relation(fields: [modelId], references: [id])
+  prompt    Prompt  @relation(fields: [promptId], references: [id])
+  
+  predictions Prediction[]
+
+  @@map("prediction_batches")
+}
+
+// ─── PREDICTIONS (IMMUTABLE) ─────────────────────────────────────────
+// The core result. Protected by SQL Rules (ON UPDATE DO NOTHING).
+model Prediction {
+  id        String   @id @default(uuid())
+  batchId   String   @map("batch_id")
+  fightId   String   @map("fight_id")
+  
+  // The Data
+  winner    String   // "Fighter A" or Name
+  method    String   // "KO", "Decision"
+  confidence Int
+  reasoning String   @db.Text
+  
+  // Metadata / Flags
+  isStrong  Boolean  @default(false) @map("is_strong")
+  isFade    Boolean  @default(false) @map("is_fade")
+  
+  // IMMUTABILITY SNAPSHOT
+  // Stores the specific fighter stats used for this prediction.
+  // Crucial for audit trails if fighter stats change later.
+  inputSnapshot Json @map("input_snapshot")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  batch     PredictionBatch @relation(fields: [batchId], references: [id])
+  fight     Fight          @relation(fields: [fightId], references: [id])
+
+  @@map("predictions")
+  @@unique([batchId, fightId]) // 1 prediction per fight per batch
+}
+
+// ─── SYSTEM LOGS ─────────────────────────────────────────────────────
+model SystemLog {
+  id        String   @id @default(uuid())
+  level     String   // "INFO", "WARN", "ERROR"
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("system_logs")
+}
