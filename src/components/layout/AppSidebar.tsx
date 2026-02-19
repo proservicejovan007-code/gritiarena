@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { Crosshair, ScrollText, Users, Settings, Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { APP_NAME, APP_SUBTITLE, ROUTES } from "@/config/constants";
+import { APP_NAME, APP_SUBTITLE, APP_VERSION, ROUTES } from "@/config/constants";
 
 const navItems = [
   { title: "Predictions", path: ROUTES.PREDICTIONS, icon: Crosshair },
@@ -56,7 +56,7 @@ export function AppSidebar() {
       {/* Footer */}
       <div className="p-4 border-t border-sidebar-border">
         <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
-          Arena v1.0 • Internal
+          Arena v{APP_VERSION} • Internal
         </p>
       </div>
     </aside>
