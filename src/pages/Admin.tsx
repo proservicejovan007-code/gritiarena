@@ -60,9 +60,16 @@ const Admin = () => {
         {/* Excel Import */}
         <div className="arena-card space-y-4">
           <h2 className="arena-section-title">Excel Import</h2>
+          {/**
+           * BACKEND INTEGRATION POINT
+           * Endpoint: POST /api/admin/import
+           * Expected payload: FormData with file field "excel"
+           * Expected response: { fighters_imported: number, timestamp: string }
+           */}
           <div
-            className={`border-2 border-dashed rounded-2xl p-8 text-center transition-colors ${dragOver ? "border-primary bg-primary/5" : "border-border"
-              }`}
+            className={`border-2 border-dashed rounded-2xl p-8 text-center transition-colors ${
+              dragOver ? "border-primary bg-primary/5" : "border-border"
+            }`}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
             onDrop={(e) => {
@@ -87,6 +94,12 @@ const Admin = () => {
         {/* Model Configuration — Card-based */}
         <div className="arena-card space-y-4">
           <h2 className="arena-section-title">Model Configuration</h2>
+          {/**
+           * BACKEND INTEGRATION POINT
+           * Endpoint: PUT /api/admin/models/:id
+           * Expected payload: { active: boolean, memoryLimit: number }
+           * Expected response: { model: AIModel }
+           */}
           <div className="space-y-3">
             {models.map((model, i) => (
               <motion.div
@@ -143,6 +156,15 @@ const Admin = () => {
               <Trash2 className="w-3 h-3" /> Decay Old Memory
             </Button>
           </div>
+          {/**
+           * BACKEND INTEGRATION POINT
+           * Endpoint: GET /api/admin/memory
+           * Expected response: { entries: MemoryEntry[] }
+           *
+           * Endpoint: POST /api/admin/memory/decay
+           * Expected payload: { olderThan: string (ISO date) }
+           * Expected response: { decayedCount: number }
+           */}
           <ScrollArea className="max-h-[400px]">
             <div className="space-y-2 pr-2">
               {MOCK_MEMORY.map((mem) => (
@@ -183,6 +205,12 @@ const Admin = () => {
             <h2 className="arena-section-title mb-0">Execution Logs</h2>
             <span className="arena-badge-muted text-[9px]">{MOCK_LOGS.length} entries</span>
           </div>
+          {/**
+           * BACKEND INTEGRATION POINT
+           * Endpoint: GET /api/admin/logs
+           * Expected payload: { limit?: number, offset?: number }
+           * Expected response: { logs: BatchLog[], total: number }
+           */}
           <ScrollArea className="max-h-[400px]">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-card z-10">

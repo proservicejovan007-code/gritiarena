@@ -30,13 +30,20 @@ model Fighter {
 // ─── EVENTS ──────────────────────────────────────────────────────────
 // A real-world event (e.g. UFC 300)
 model Event {
-  id        String   @id @default(uuid())
-  name      String
-  date      DateTime
-  createdAt DateTime @default(now()) @map("created_at")
+  id                String      @id @default(uuid())
+  name              String
+  date              DateTime
+  status            String      @default("UPCOMING") // "UPCOMING" | "LOCKED" | "COMPLETED"
+  snapshotHash      String?     @map("snapshot_hash") // SHA256 hash of event payload
+  isFinalized       Boolean?    @default(false)      // Added for finalization
+  finalizedTimestamp DateTime?  @map("finalized_timestamp") // Added for finalization
+  createdAt         DateTime    @default(now()) @map("created_at")
   
-  fights    Fight[]
-  batches   PredictionBatch[]
+  fights      Fight[]
+  batches     PredictionBatch[]
+  auditLogs   AuditLog[]
+  accuracyMetrics AccuracyMetric[]
+  roiMetrics ROIMetric[]
 
   @@map("events")
 }
@@ -54,6 +61,13 @@ model Fight {
   moneylineB Int?    @map("moneyline_b") // e.g. +130
   impliedProbA Float? @map("implied_prob_a") // 0.60
   impliedProbB Float? @map("implied_prob_b") // 0.40
+  
+  // Result tracking fields (for accuracy calculation)
+  actualWinner String? @map("actual_winner") // Actual fight winner
+  actualMethod String? @map("actual_method") // Actual fight method (TKO, Decision, etc.)
+  closingOddsA Float? @map("closing_odds_a") // Closing odds for fighter A
+  closingOddsB Float? @map("closing_odds_b") // Closing odds for fighter B
+  resultEntered Boolean @default(false) @map("result_entered") // Whether results have been entered
   
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -81,6 +95,8 @@ model AIModel {
   
   batches     PredictionBatch[]
   prompts     Prompt[]
+  accuracyMetrics AccuracyMetric[]
+  roiMetrics ROIMetric[]
 
   @@map("ai_models")
 }
@@ -90,8 +106,9 @@ model AIModel {
 model Prompt {
   id        String   @id @default(uuid())
   modelId   String   @map("model_id")
-  version   String   // "v1.0.1"
+  version   String   @default("v1.0.0") @map("prompt_version") // Add prompt version tracking
   template  String   @db.Text
+  config    Json?    @map("model_config") // Store model config (temperature, top_p, etc.)
   createdAt DateTime @default(now()) @map("created_at")
 
   model     AIModel @relation(fields: [modelId], references: [id])
@@ -109,6 +126,7 @@ model PredictionBatch {
   modelId   String   @map("model_id")
   promptId  String   @map("prompt_id")
   status    String   // "PENDING", "PROCESSING", "COMPLETED", "FAILED"
+  isOfficial Boolean @default(false) @map("is_official")
   
   timestamp DateTime @default(now())
   
@@ -120,6 +138,7 @@ model PredictionBatch {
   predictions Prediction[]
 
   @@map("prediction_batches")
+  @@unique([eventId, isOfficial]) // Only one official batch per event
 }
 
 // ─── PREDICTIONS (IMMUTABLE) ─────────────────────────────────────────
@@ -139,6 +158,11 @@ model Prediction {
   isStrong  Boolean  @default(false) @map("is_strong")
   isFade    Boolean  @default(false) @map("is_fade")
   
+  // Accuracy and ROI tracking
+  isCorrect Boolean? @map("is_correct") // Whether the prediction was correct (calculated automatically)
+  stake     Float?   @default(1.0) @map("stake") // Stake amount (default 1 unit)
+  profit    Float?   @map("profit") // Calculated profit based on odds and stake
+  
   // IMMUTABILITY SNAPSHOT
   // Stores the specific fighter stats used for this prediction.
   // Crucial for audit trails if fighter stats change later.
@@ -152,6 +176,57 @@ model Prediction {
 
   @@map("predictions")
   @@unique([batchId, fightId]) // 1 prediction per fight per batch
+}
+
+// ─── ACCURACY METRICS ───────────────────────────────────────────────
+// Store calculated accuracy metrics per event and model
+model AccuracyMetric {
+  id           String   @id @default(uuid())
+  eventId      String   @map("event_id")
+  modelId      String   @map("model_id")
+  totalFights  Int      @map("total_fights")
+  correctPicks Int      @map("correct_picks")
+  accuracy     Float    // calculated as correct_picks / total_fights
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  event Event   @relation(fields: [eventId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  model AIModel @relation(fields: [modelId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  
+  @@map("accuracy_metrics")
+  @@unique([eventId, modelId]) // One metric record per event-model combination
+}
+
+// ─── ROI METRICS ────────────────────────────────────────────────────
+// Store calculated ROI metrics per event and model
+model ROIMetric {
+  id           String   @id @default(uuid())
+  eventId      String   @map("event_id")
+  modelId      String   @map("model_id")
+  totalStaked  Float    @map("total_staked")
+  totalProfit  Float    @map("total_profit")
+  roi          Float    // calculated as total_profit / total_staked
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  event Event   @relation(fields: [eventId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  model AIModel @relation(fields: [modelId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  
+  @@map("roi_metrics")
+  @@unique([eventId, modelId]) // One metric record per event-model combination
+}
+
+// ─── AUDIT LOG ───────────────────────────────────────────────────────
+// Track important system events and changes
+model AuditLog {
+  id        String   @id @default(uuid())
+  eventId   String?  @map("event_id") // Optional - may be system-wide log
+  action    String   // "EVENT_LOCKED", "RESULTS_ENTERED", "BATCH_CREATED", etc.
+  performedBy String @map("performed_by") @default("system") // Who performed the action
+  metadata  Json?    // Additional data about the action
+  timestamp DateTime @default(now())
+
+  event Event? @relation(fields: [eventId], references: [id])
+
+  @@map("audit_logs")
 }
 
 // ─── SYSTEM LOGS ─────────────────────────────────────────────────────

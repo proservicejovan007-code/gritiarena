@@ -39,7 +39,7 @@ export const UI = {
   MAX_FIGHTS_PER_CARD: 15,
 } as const;
 
-export const USE_MOCK_DATA = true; // Set to false when backend is ready
+export const USE_MOCK_DATA = false; // Set to false when backend is ready
 
 /**
  * BACKEND INTEGRATION POINT

@@ -7,7 +7,10 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import Predictions from "./pages/Predictions";
 import History from "./pages/History";
 import FighterProfiles from "./pages/FighterProfiles";
+<<<<<<< HEAD
 import FighterProfilePage from "./pages/FighterProfilePage";
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
 import Admin from "./pages/Admin";
 import NotFound from "./pages/NotFound";
 
@@ -24,7 +27,10 @@ const App = () => (
             <Route path="/" element={<Predictions />} />
             <Route path="/history" element={<History />} />
             <Route path="/fighters" element={<FighterProfiles />} />
+<<<<<<< HEAD
             <Route path="/fighters/:id" element={<FighterProfilePage />} />
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
             <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

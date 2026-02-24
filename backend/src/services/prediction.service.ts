@@ -10,13 +10,14 @@ export class PredictionService {
      * Runs a prediction batch for a specific event and model.
      * Sequential-ish execution (max 3 concurrent).
      */
-    static async runBatch(eventId: string, modelId: string, promptId: string) {
+    static async runBatch(eventId: string, modelId: string, promptId: string, isOfficial: boolean = false) {
         // 1. Create Batch Record
         const batch = await prisma.predictionBatch.create({
             data: {
                 eventId,
                 modelId,
                 promptId,
+                // NOTE: isOfficial will be added after database migration
                 status: 'PROCESSING',
             },
             include: {

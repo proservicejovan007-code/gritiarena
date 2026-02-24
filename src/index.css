@@ -1,9 +1,17 @@
+<<<<<<< HEAD
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+<<<<<<< HEAD
+=======
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
 @layer base {
   :root {
     --background: 220 20% 7%;
@@ -69,15 +77,19 @@
     @apply border-border;
   }
 
+<<<<<<< HEAD
   html {
     scroll-behavior: smooth;
   }
 
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-family: 'Inter', system-ui, sans-serif;
   }
 
+<<<<<<< HEAD
   h1,
   h2,
   h3,
@@ -89,13 +101,23 @@
 
   code,
   .font-mono {
+=======
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-bold tracking-tight;
+  }
+
+  code, .font-mono {
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
     font-family: 'JetBrains Mono', monospace;
   }
 }
 
 @layer components {
+<<<<<<< HEAD
 
   /* ─── Card System ─────────────────────────────────────────── */
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
   .arena-card {
     @apply bg-card border border-border rounded-2xl p-5 shadow-lg;
   }
@@ -105,6 +127,7 @@
     box-shadow: 0 4px 24px -4px hsl(var(--arena-glow) / 0.06);
   }
 
+<<<<<<< HEAD
   .arena-card-glow {
     @apply bg-[hsl(var(--arena-surface-elevated))] border border-primary/20 rounded-2xl p-5;
     box-shadow:
@@ -134,6 +157,8 @@
   }
 
   /* ─── Badge System ────────────────────────────────────────── */
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
   .arena-badge {
     @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold font-mono uppercase tracking-wider;
   }
@@ -158,15 +183,19 @@
     @apply arena-badge bg-muted text-muted-foreground;
   }
 
+<<<<<<< HEAD
   .arena-badge-warning {
     @apply arena-badge bg-[hsl(var(--arena-warning)/0.15)] text-[hsl(var(--arena-warning))];
   }
 
   /* ─── Typography ──────────────────────────────────────────── */
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
   .arena-section-title {
     @apply text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3;
   }
 
+<<<<<<< HEAD
   .arena-page-title {
     @apply text-3xl font-extrabold tracking-tight;
   }
@@ -184,15 +213,21 @@
   }
 
   /* ─── Inputs ──────────────────────────────────────────────── */
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
   .arena-input {
     @apply bg-secondary border-border focus:border-primary focus:ring-1 focus:ring-primary/30 transition-colors;
   }
 
+<<<<<<< HEAD
   /* ─── Glow & Effects ──────────────────────────────────────── */
+=======
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6
   .arena-glow-border {
     @apply border border-primary/20;
     box-shadow: 0 0 20px -8px hsl(var(--arena-glow) / 0.15);
   }
+<<<<<<< HEAD
 
   .arena-glow-text {
     text-shadow: 0 0 20px hsl(var(--arena-glow) / 0.3);
@@ -339,3 +374,6 @@
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground) / 0.5);
 }
+=======
+}
+>>>>>>> 834ec9abf9032fee93aa4ae1bd7b454221a194c6

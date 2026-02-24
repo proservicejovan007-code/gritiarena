@@ -6,6 +6,7 @@ import { serializerCompiler, validatorCompiler, ZodTypeProvider } from 'fastify-
 import { env } from './config/env.js';
 import { fighterRoutes } from './routes/fighters.js';
 import { arenaRoutes } from './routes/arena.js';
+import { adminRoutes } from './routes/admin.js';
 
 // Initialize Fastify
 const app = Fastify({
@@ -38,6 +39,7 @@ await app.register(swaggerUi, {
 // Register Routes
 await app.register(fighterRoutes, { prefix: '/api/fighters' });
 await app.register(arenaRoutes, { prefix: '/api/arena' });
+await app.register(adminRoutes, { prefix: '/api/admin' });
 
 // Health Check
 app.get('/health', async () => {
@@ -48,8 +50,8 @@ app.get('/health', async () => {
 const start = async () => {
     try {
         await app.listen({ port: env.PORT, host: '0.0.0.0' });
-        console.log(`🚀 Server running at http://localhost:${env.PORT}`);
-        console.log(`📚 Docs available at http://localhost:${env.PORT}/docs`);
+        console.log(\ Server running at http://localhost:\);
+        console.log(\ Docs available at http://localhost:\/docs);
     } catch (err) {
         app.log.error(err);
         process.exit(1);
