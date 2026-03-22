@@ -1,10 +1,12 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { PredictionController } from '../controllers/prediction.controller.js';
+import { adminGuard } from '../middleware/admin-guard.js';
 
 export async function arenaRoutes(app: FastifyInstance) {
     // Run Batch
     app.post('/run', {
+        preHandler: adminGuard,
         schema: {
             body: z.object({
                 eventId: z.string().uuid(),

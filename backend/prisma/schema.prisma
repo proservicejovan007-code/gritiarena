@@ -35,8 +35,6 @@ model Event {
   date              DateTime
   status            String      @default("UPCOMING") // "UPCOMING" | "LOCKED" | "COMPLETED"
   snapshotHash      String?     @map("snapshot_hash") // SHA256 hash of event payload
-  isFinalized       Boolean?    @default(false)      // Added for finalization
-  finalizedTimestamp DateTime?  @map("finalized_timestamp") // Added for finalization
   createdAt         DateTime    @default(now()) @map("created_at")
   
   fights      Fight[]
@@ -138,7 +136,8 @@ model PredictionBatch {
   predictions Prediction[]
 
   @@map("prediction_batches")
-  @@unique([eventId, isOfficial]) // Only one official batch per event
+  // The official unique constraint is handled via raw SQL partial index:
+  // CREATE UNIQUE INDEX "PredictionBatch_event_official_idx" ON "prediction_batches"("event_id") WHERE is_official = true;
 }
 
 // ─── PREDICTIONS (IMMUTABLE) ─────────────────────────────────────────
@@ -158,6 +157,11 @@ model Prediction {
   isStrong  Boolean  @default(false) @map("is_strong")
   isFade    Boolean  @default(false) @map("is_fade")
   
+  // Extended prediction output (from master prompt JSON)
+  upsetRisk String?  @map("upset_risk")   // "low" | "medium" | "high"
+  valueBet  String?  @map("value_bet")    // "fighterA" | "fighterB" | "none"
+  keyFactor String?  @map("key_factor")   // Single most important variable (≤10 words)
+
   // Accuracy and ROI tracking
   isCorrect Boolean? @map("is_correct") // Whether the prediction was correct (calculated automatically)
   stake     Float?   @default(1.0) @map("stake") // Stake amount (default 1 unit)

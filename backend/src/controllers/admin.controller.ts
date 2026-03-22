@@ -238,7 +238,7 @@ export class AdminController {
     }
     
     // Check if event is already finalized
-    if (event.isFinalized) {
+    if (event.status === 'COMPLETED') {
       reply.status(403).send({ error: 'Cannot lock a finalized event.' });
       return;
     }
@@ -290,18 +290,16 @@ export class AdminController {
       where: { id: eventId },
     });
     
-    if (event?.isFinalized) {
+    if (event?.status === 'COMPLETED') {
       reply.status(403).send({ error: 'Event is already finalized.' });
       return;
     }
     
-    // Update event status to COMPLETED and mark as finalized
+    // Update event status to COMPLETED
     const updatedEvent = await prisma.event.update({
       where: { id: eventId },
       data: { 
-        status: 'COMPLETED',
-        isFinalized: true,
-        finalizedTimestamp: new Date()
+        status: 'COMPLETED'
       }
     });
     
@@ -314,7 +312,7 @@ export class AdminController {
         eventId,
         action: 'EVENT_FINALIZED',
         performedBy: (req as any).admin.id,
-        metadata: { finalizedTimestamp: updatedEvent.finalizedTimestamp }
+        metadata: { finalizedTimestamp: new Date() }
       }
     });
     
@@ -333,7 +331,7 @@ export class AdminController {
       where: { id: eventId },
     });
     
-    if (event?.isFinalized) {
+    if (event?.status === 'COMPLETED') {
       reply.status(403).send({ error: 'Cannot enter results for a finalized event.' });
       return;
     }

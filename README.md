@@ -2,155 +2,199 @@
 
 ## System Architecture
 
-The AI MMA Picks Competition Engine is a specialized prediction platform designed for MMA event forecasting with built-in integrity and determinism features. The system consists of:
+Specialized internal prediction platform for MMA event forecasting with immutability, audit trails, and multi-model AI support.
 
-- **Frontend**: React 18 with TypeScript, Tailwind CSS, and Shadcn UI components
-- **Backend**: Fastify with TypeScript and Prisma ORM
-- **Database**: PostgreSQL for persistent storage
-- **State Management**: Zustand for frontend state management
-- **AI Integration**: Structured prediction pipeline with multiple model support
+- **Frontend**: React 18 + TypeScript + Tailwind CSS + shadcn/ui
+- **Backend**: Fastify + TypeScript + Prisma ORM
+- **Database**: PostgreSQL
+- **State Management**: Zustand
+- **AI Integration**: Multi-provider LLM pipeline (OpenAI, Anthropic)
+
+---
 
 ## Backend Stack
 
-- **Framework**: Fastify (Node.js)
-- **Language**: TypeScript
-- **ORM**: Prisma
-- **Database**: PostgreSQL
-- **API Documentation**: Swagger/OpenAPI
-- **Validation**: Zod schema validation
-- **AI Services**: Custom LLM integration layer
+| Layer | Tech |
+|---|---|
+| Framework | Fastify (Node.js) |
+| Language | TypeScript |
+| ORM | Prisma |
+| Database | PostgreSQL |
+| API Docs | Swagger @ `/docs` |
+| Validation | Zod |
+
+---
 
 ## Database Setup
 
-The system uses PostgreSQL for data persistence with the following key entities:
+### Quick Start
 
-- **Events**: MMA events with metadata and status tracking
-- **Fights**: Individual matchups with betting data
-- **Fighters**: Athlete profiles with statistical data
-- **PredictionBatches**: Groups of predictions for model runs
-- **Predictions**: Individual fight predictions with immutable snapshots
-- **AccuracyMetrics**: Automatically calculated accuracy measurements
-- **ROIMetrics**: Return on investment calculations
-- **AuditLogs**: Complete action tracking
+```bash
+# 1. Start PostgreSQL (Docker)
+docker run --name war-engie-db \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_DB=war_engie \
+  -p 5432:5432 -d postgres:13
 
-## Migration Instructions
+# 2. Install backend dependencies
+cd backend && npm install
 
-### Prerequisites
-- PostgreSQL 12+ installed and running
-- Node.js 18+ and Bun/Bun installed
+# 3. Run migrations
+npx prisma migrate dev --name init
+npx prisma generate
 
-### Setup Steps
+# 4. Seed default models + master prompt
+npx ts-node --esm prisma/seed.ts
 
-1. **Install Dependencies**:
-   ```bash
-   cd backend
-   bun install
-   ```
+# 5. Start backend (port 3000)
+npm run dev
+```
 
-2. **Configure Environment**:
-   Copy `.env.example` to `.env` and update with your PostgreSQL credentials
+### Environment Variables
 
-3. **Run Database Migration**:
-   ```bash
-   cd backend
-   npx prisma migrate dev --name init
-   npx prisma generate
-   ```
-
-4. **Start Backend**:
-   ```bash
-   cd backend
-   bun run dev
-   ```
-
-5. **Start Frontend**:
-   ```bash
-   bun run dev
-   ```
-
-## Environment Variables
-
-Create a `.env` file in the backend directory with the following:
+Create `backend/.env`:
 
 ```env
-DATABASE_URL="postgresql://username:password@localhost:5432/ai_mma_picks"
-PORT=8080
-OPENAI_API_KEY="your_openai_api_key"
-ANTHROPIC_API_KEY="your_anthropic_api_key"
+DATABASE_URL="postgresql://postgres:password@localhost:5432/war_engie"
+PORT=3000
+OPENAI_API_KEY="sk-..."
+ANTHROPIC_API_KEY="sk-ant-..."
 ```
 
-## Testing Mode Instructions
+---
 
-### Backend Testing
-1. Start the backend server
-2. Access API documentation at `http://localhost:8080/docs`
-3. Use the `/api/arena` endpoints to manage events and predictions
+## Database Models
 
-### Frontend Testing
-1. Start both backend and frontend servers
-2. Access the UI at `http://localhost:5173`
-3. Use the event selector to switch between events
-4. Generate predictions using the "Run Official Predictions" button
+| Model | Purpose |
+|---|---|
+| `Fighter` | Athlete profiles. `stats` is JSONB — flexible per promotion |
+| `Event` | MMA event (UFC, PFL, etc.) with status: UPCOMING / LOCKED / COMPLETED |
+| `Fight` | Individual matchup. Stores moneylines and actual results after event |
+| `AIModel` | LLM configuration (provider, key, memory limit) |
+| `Prompt` | Versioned prompt templates. Master prompt is v1.0.0 |
+| `PredictionBatch` | Single "Run Arena" execution — one official run per event |
+| `Prediction` | Immutable prediction record with input snapshot |
+| `AccuracyMetric` | Correct picks % per event/model — auto-calculated |
+| `ROIMetric` | Profit/loss tracking per event/model |
+| `AuditLog` | Full action history |
+| `SystemLog` | Internal system events |
 
-### Integrity Testing
-1. Create an event with fights
-2. Generate official predictions
-3. Lock the event to prevent further changes
-4. Enter actual results
-5. Verify accuracy and ROI calculations
-6. Finalize the event to permanently lock metrics
+---
 
-## Deployment Overview
+## Master Prompt System
 
-### Production Requirements
-- PostgreSQL database instance
-- Node.js runtime environment
-- SSL certificate for HTTPS
-- Reverse proxy (nginx/Apache)
-- Process manager (PM2/Docker)
+The master prompt template lives in the `Prompt` table, seeded at `v1.0.0` for each model.
 
-### Build Process
-```bash
-# Backend build
-cd backend
-bun run build
+**Prompt flow:**
+1. `PredictionService.runBatch()` fetches the prompt template from DB
+2. Fighter stats + event/fight context are frozen into an `inputSnapshot` (JSONB)
+3. `LLMService.buildPrompt()` interpolates all `{{variable}}` placeholders from the snapshot
+4. Filled prompt is sent to the LLM provider
+5. JSON response is parsed directly into the `Prediction` record
 
-# Frontend build
-bun run build
+**Template variables** (all resolved from `inputSnapshot`):
+
+| Variable | Source |
+|---|---|
+| `{{event.name}}`, `{{event.date}}`, `{{event.promotion}}` | Event record |
+| `{{fight.weightClass}}`, `{{fight.boutOrder}}`, `{{fight.odds.*}}` | Fight record |
+| `{{fighterA.name}}`, `{{fighterB.name}}` | Fighter record |
+| `{{fighterA.stats.record}}`, `{{fighterA.stats.age}}`, etc. | `Fighter.stats` JSONB |
+| `{{fighterA.stats.injuryFlags}}` | Written by agent scraper when intel updates arrive |
+| `{{fighterA.stats.analystNotes}}` | Hook for future intelligence layer |
+
+**Fighter.stats JSONB shape** (expected fields):
+```json
+{
+  "record": "28-3-0",
+  "age": 29,
+  "height": "5'11\"",
+  "reach": "74\"",
+  "stance": "Orthodox",
+  "strikingAccuracy": 48,
+  "strikingDefense": 62,
+  "takedownAvg": 3.2,
+  "takedownAccuracy": 41,
+  "takedownDefense": 78,
+  "submissionAvg": 0.8,
+  "finishRate": 65,
+  "recentForm": "W W W L W",
+  "camp": "American Top Team",
+  "injuryFlags": "Shoulder surgery Oct 2024 — cleared",
+  "analystNotes": "Looked slow in UFC 305 — chin questions after KO loss"
+}
 ```
 
-### Environment Configuration
-- Set `NODE_ENV=production` in production environments
-- Configure database connection pooling
-- Set up monitoring and logging
-- Implement backup procedures
+---
 
-### Scaling Recommendations
-- Use connection pooling for database connections
-- Implement caching for frequently accessed data
-- Consider load balancing for high-traffic scenarios
-- Monitor database performance and optimize queries
+## Prediction Output Fields
 
-## Key Features
+The master prompt returns JSON. All fields map to `Prediction` columns:
 
-### Integrity Controls
-- Immutable prediction snapshots
-- Cryptographic event hashing
-- Lock enforcement after deadline
-- Audit trail for all actions
+| Field | Type | Column |
+|---|---|---|
+| `winner` | string | `winner` |
+| `confidence` | int 1–100 | `confidence` |
+| `method` | KO/TKO \| Submission \| Decision \| Split Decision | `method` |
+| `round` | int 1–5 \| null | *(not stored — in reasoning)* |
+| `reasoning` | string (3–5 sentences) | `reasoning` |
+| `upset_risk` | low \| medium \| high | `upset_risk` |
+| `value_bet` | fighterA \| fighterB \| none | `value_bet` |
+| `key_factor` | string ≤10 words | `key_factor` |
 
-### Deterministic Operations
-- Consistent prediction inputs
-- Reproducible results
-- Version-controlled prompts
-- Fixed model parameters
+---
 
-### Automated Calculations
-- Real-time accuracy tracking
-- ROI calculations
-- Performance metrics
-- Statistical analysis
+## Wiring Real LLM Calls
+
+The live implementation hook is in `backend/src/services/llm.service.ts`.
+
+To activate:
+1. `npm install openai @anthropic-ai/sdk` in `/backend`
+2. Uncomment the provider blocks inside `LLMService.predict()`
+3. Delete the mock block below them
+4. Ensure `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` are set in `.env`
+
+---
+
+## API Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/fighters` | List all fighters |
+| GET | `/api/fighters/:id` | Single fighter |
+| GET | `/api/fighters/search?q=` | Search by name |
+| GET | `/api/arena/events` | List all events |
+| GET | `/api/arena/fights/:eventId` | Fights for an event |
+| GET | `/api/arena/predictions/:eventId` | Predictions for an event |
+| POST | `/api/arena/run` | Run a prediction batch |
+| GET | `/api/arena/history` | Full prediction history |
+| GET | `/api/arena/batches/:batchId` | Batch details |
+| GET | `/api/admin/models` | List AI models |
+
+Full interactive docs: `http://localhost:3000/docs`
+
+---
+
+## Frontend Pages
+
+| Route | Page | Status |
+|---|---|---|
+| `/` | Predictions | ✅ Wired to backend |
+| `/history` | Prediction Ledger | ⚠️ Still using MOCK_HISTORY |
+| `/fighters` | Fighter Profiles | ✅ Wired to backend |
+| `/admin` | Admin Control | ⚠️ Logs/Memory still mocked |
+
+---
+
+## Key Integrity Rules
+
+- **One official run per event** — enforced by unique index on `(event_id, is_official)` in `prediction_batches`
+- **Locked events** — backend rejects all writes once `event.status = LOCKED`
+- **Immutable snapshots** — `Prediction.inputSnapshot` freezes fighter stats at prediction time; never re-called on render
+- **Audit trail** — all significant actions logged to `AuditLog`
 
 ---
 
 Copyright © 2026. All rights reserved.
+

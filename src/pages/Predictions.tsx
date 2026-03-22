@@ -1,17 +1,14 @@
 import { useCallback, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Loader2, Swords, Download } from "lucide-react";
+import { Loader2, Swords } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MOCK_FIGHTERS } from "@/data/mock";
-import { DEFAULT_MODELS, UI } from "@/config/constants";
 import { useArenaStore } from "@/stores/arenaStore";
 import { DatePickerField } from "@/components/predictions/DatePickerField";
 import { ModelMultiSelect } from "@/components/predictions/ModelMultiSelect";
 import { FightRow } from "@/components/predictions/FightRow";
 import { ModelOutputCard } from "@/components/predictions/ModelOutputCard";
-import { makeMockPrediction } from "@/lib/predictions";
 import { EventSelector } from "@/components/EventSelector";
 
 const Predictions = () => {
@@ -25,7 +22,15 @@ const Predictions = () => {
     loadingFights,
     loadingPredictions,
     isRunning,
+    models,
+    prompts,
+    selectedModelId,
+    selectedPromptId,
+    loadingModels,
     fetchEvents,
+    fetchModels,
+    setSelectedModelId,
+    setSelectedPromptId,
     setCurrentEventId,
     setCurrentEventName,
     fetchFights,
@@ -34,36 +39,34 @@ const Predictions = () => {
     runArena,
   } = useArenaStore();
 
-  // Handle URL parameters
   const [searchParams, setSearchParams] = useSearchParams();
-  
-  // Initialize from URL on mount
+
+  // Load models + prompts once on mount
+  useEffect(() => {
+    fetchModels();
+  }, [fetchModels]);
+
+  // Load events on mount
   useEffect(() => {
     fetchEvents();
-    
+
     const eventIdFromUrl = searchParams.get('event');
     if (eventIdFromUrl) {
-      // Find the event in the fetched events
       const event = events.find(e => e.id === eventIdFromUrl);
       if (event) {
         setCurrentEventId(eventIdFromUrl);
         setCurrentEventName(event.name);
-        // Fetch data for this event
         fetchFights(eventIdFromUrl);
         fetchPredictions(eventIdFromUrl);
-      } else {
-        // If event not found in URL, default to latest event
-        if (events.length > 0) {
-          const latestEvent = events[0];
-          setCurrentEventId(latestEvent.id);
-          setCurrentEventName(latestEvent.name);
-          setSearchParams({ event: latestEvent.id });
-          fetchFights(latestEvent.id);
-          fetchPredictions(latestEvent.id);
-        }
+      } else if (events.length > 0) {
+        const latestEvent = events[0];
+        setCurrentEventId(latestEvent.id);
+        setCurrentEventName(latestEvent.name);
+        setSearchParams({ event: latestEvent.id });
+        fetchFights(latestEvent.id);
+        fetchPredictions(latestEvent.id);
       }
     } else if (events.length > 0 && !currentEventId) {
-      // Default to latest event if no URL param
       const latestEvent = events[0];
       setCurrentEventId(latestEvent.id);
       setCurrentEventName(latestEvent.name);
@@ -77,31 +80,23 @@ const Predictions = () => {
   const handleEventChange = useCallback(async (eventId: string) => {
     const event = events.find(e => e.id === eventId);
     if (event) {
-      // Clear current data
       clearEventData();
-      
-      // Set new event
       setCurrentEventId(eventId);
       setCurrentEventName(event.name);
-      
-      // Update URL
       setSearchParams({ event: eventId });
-      
-      // Fetch new data
       await fetchFights(eventId);
       await fetchPredictions(eventId);
     }
   }, [events, setCurrentEventId, setCurrentEventName, setSearchParams, clearEventData, fetchFights, fetchPredictions]);
 
-  // Run arena with current event
+  // Run arena with selected model + prompt
   const handleRunArena = useCallback(async () => {
-    if (currentEventId) {
-      // Use a default model and prompt ID for now
-      await runArena(currentEventId, "gpt4", "latest-prompt");
+    if (currentEventId && selectedModelId && selectedPromptId) {
+      await runArena(currentEventId, selectedModelId, selectedPromptId);
     }
-  }, [currentEventId, runArena]);
+  }, [currentEventId, selectedModelId, selectedPromptId, runArena]);
 
-  const canRun = currentEventId && !isRunning;
+  const canRun = currentEventId && selectedModelId && selectedPromptId && !isRunning;
 
   return (
     <div className="space-y-6">
@@ -126,22 +121,6 @@ const Predictions = () => {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Event ID</label>
-            <Input
-              value={currentEventId || ""}
-              readOnly
-              className="arena-input font-mono text-xs"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Status</label>
-            <Input
-              value={currentEventId ? "Ready" : "Select Event"}
-              readOnly
-              className="arena-input text-xs"
-            />
-          </div>
-          <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">Fights</label>
             <Input
               value={`${fights.length} fights`}
@@ -149,8 +128,44 @@ const Predictions = () => {
               className="arena-input text-xs"
             />
           </div>
+
+          {/* Model selector */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">
+              AI Model {loadingModels && <span className="text-[10px] text-muted-foreground">loading...</span>}
+            </label>
+            <select
+              value={selectedModelId ?? ""}
+              onChange={(e) => setSelectedModelId(e.target.value)}
+              className="w-full h-9 px-3 text-xs rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            >
+              <option value="" disabled>Select model…</option>
+              {models.map((m: any) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Prompt selector */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">Prompt Version</label>
+            <select
+              value={selectedPromptId ?? ""}
+              onChange={(e) => setSelectedPromptId(e.target.value)}
+              disabled={!selectedModelId || prompts.length === 0}
+              className="w-full h-9 px-3 text-xs rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+            >
+              <option value="" disabled>
+                {!selectedModelId ? "Select model first" : prompts.length === 0 ? "No prompts found" : "Select prompt…"}
+              </option>
+              {prompts.map((p: any) => (
+                <option key={p.id} value={p.id}>v{p.version}</option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
+
 
       {/* Fight Card */}
       <div className="arena-card space-y-4">

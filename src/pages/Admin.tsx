@@ -1,20 +1,89 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Upload, Trash2, FileText, ChevronRight, Cpu, Brain, Activity, BarChart3 } from "lucide-react";
+import { Upload, Trash2, FileText, ChevronRight, Cpu, Brain, Activity, BarChart3, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useArenaStore } from "@/stores/arenaStore";
+import { api } from "@/services/api";
 import { MOCK_MEMORY, MOCK_LOGS } from "@/data/mock";
 
+interface FightResult {
+  fightId: string;
+  fighterAName: string;
+  fighterBName: string;
+  winner: string;
+  method: string;
+}
+
 const Admin = () => {
-  const { models, toggleModelActive, updateMemoryLimit } = useArenaStore();
+  const { models, toggleModelActive, updateMemoryLimit, fetchModels, events, fetchEvents } = useArenaStore();
   const [dragOver, setDragOver] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<string | null>(null);
 
+  // Result entry state
+  const [selectedResultEventId, setSelectedResultEventId] = useState<string>("");
+  const [eventFights, setEventFights] = useState<any[]>([]);
+  const [fightResults, setFightResults] = useState<Record<string, FightResult>>({});
+  const [submittingResults, setSubmittingResults] = useState(false);
+  const [resultSuccess, setResultSuccess] = useState<string | null>(null);
+  const [loadingFights, setLoadingFights] = useState(false);
+
+  // Fetch models + events on mount
+  useEffect(() => {
+    fetchModels();
+    fetchEvents();
+  }, [fetchModels, fetchEvents]);
+
+  // Load fights when event is selected
+  useEffect(() => {
+    if (!selectedResultEventId) {
+      setEventFights([]);
+      setFightResults({});
+      return;
+    }
+    setLoadingFights(true);
+    api.arena.getFightsByEvent(selectedResultEventId)
+      .then((fights) => {
+        setEventFights(fights);
+        // Pre-populate results map
+        const initial: Record<string, FightResult> = {};
+        fights.forEach((f: any) => {
+          initial[f.id] = {
+            fightId: f.id,
+            fighterAName: f.fighterA?.name ?? f.fighterAId,
+            fighterBName: f.fighterB?.name ?? f.fighterBId,
+            winner: f.actualWinner ?? "",
+            method: f.actualMethod ?? "",
+          };
+        });
+        setFightResults(initial);
+      })
+      .catch(console.error)
+      .finally(() => setLoadingFights(false));
+  }, [selectedResultEventId]);
+
+  const handleSubmitResult = async (fightId: string) => {
+    const result = fightResults[fightId];
+    if (!result?.winner) return;
+    setSubmittingResults(true);
+    try {
+      await api.admin.submitFightResult(fightId, {
+        actualWinner: result.winner,
+        actualMethod: result.method,
+      });
+      setResultSuccess(fightId);
+      setTimeout(() => setResultSuccess(null), 3000);
+    } catch (err) {
+      console.error("Failed to submit result:", err);
+    } finally {
+      setSubmittingResults(false);
+    }
+  };
+
   // Aggregate stats
-  const activeModels = models.filter((m) => m.active).length;
+  const activeModels = models.filter((m: any) => m.isActive ?? (m as any).active).length;
   const totalMemoryEntries = MOCK_MEMORY.filter((m) => !m.decayed).length;
   const totalLogs = MOCK_LOGS.length;
   const successRate = Math.round(
@@ -24,6 +93,7 @@ const Admin = () => {
   // Memory count per model
   const memoryPerModel = (modelId: string) =>
     MOCK_MEMORY.filter((m) => m.modelId === modelId && !m.decayed).length;
+
 
   return (
     <div className="space-y-6">
@@ -89,6 +159,84 @@ const Admin = () => {
             )}
           </div>
           <Button className="w-full" disabled={!uploadedFile}>Upload & Process</Button>
+        </div>
+
+        {/* ── Result Entry ───────────────────────────────────────────────── */}
+        <div className="arena-card space-y-4">
+          <h2 className="arena-section-title">Enter Fight Results</h2>
+          <p className="text-xs text-muted-foreground">
+            Select an event, pick the winner for each fight, and save. Accuracy &amp; ROI calculate automatically.
+          </p>
+
+          {/* Event picker */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">Event</label>
+            <select
+              value={selectedResultEventId}
+              onChange={(e) => setSelectedResultEventId(e.target.value)}
+              className="w-full h-9 px-3 text-xs rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            >
+              <option value="">Select event…</option>
+              {events.map((evt: any) => (
+                <option key={evt.id} value={evt.id}>{evt.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Fight result rows */}
+          {loadingFights && (
+            <div className="text-xs text-muted-foreground flex items-center gap-2">
+              <Loader2 className="w-3 h-3 animate-spin" /> Loading fights…
+            </div>
+          )}
+          {!loadingFights && eventFights.length > 0 && (
+            <div className="space-y-2">
+              {eventFights.map((fight: any) => {
+                const result = fightResults[fight.id];
+                const saved = resultSuccess === fight.id;
+                const aName = result?.fighterAName ?? "Fighter A";
+                const bName = result?.fighterBName ?? "Fighter B";
+                return (
+                  <div key={fight.id} className="flex items-center gap-2 p-2.5 rounded-lg bg-secondary/30">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium truncate">{aName} vs {bName}</p>
+                    </div>
+                    <select
+                      value={result?.winner ?? ""}
+                      onChange={(e) =>
+                        setFightResults((prev) => ({
+                          ...prev,
+                          [fight.id]: { ...prev[fight.id], winner: e.target.value },
+                        }))
+                      }
+                      className="h-7 px-2 text-xs rounded border border-input bg-background text-foreground focus:outline-none shrink-0"
+                    >
+                      <option value="">Pick winner…</option>
+                      <option value={aName}>{aName}</option>
+                      <option value={bName}>{bName}</option>
+                    </select>
+                    <Button
+                      size="sm"
+                      className="h-7 text-xs px-3 shrink-0"
+                      disabled={!result?.winner || submittingResults || saved}
+                      onClick={() => handleSubmitResult(fight.id)}
+                    >
+                      {saved ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-arena-success" />
+                      ) : submittingResults ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        "Save"
+                      )}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {!loadingFights && selectedResultEventId && eventFights.length === 0 && (
+            <p className="text-xs text-muted-foreground">No fights found for this event.</p>
+          )}
         </div>
 
         {/* Model Configuration — Card-based */}

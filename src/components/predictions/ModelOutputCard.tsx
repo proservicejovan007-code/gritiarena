@@ -69,6 +69,23 @@ export function ModelOutputCard({ prediction }: ModelOutputCardProps) {
                 <p className="text-[11px] text-muted-foreground leading-relaxed break-words">
                   {fight.reasoning}
                 </p>
+                <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-border/40">
+                  {(fight as any).upsetRisk && (
+                    <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wide ${(fight as any).upsetRisk === 'high' ? 'bg-red-500/20 text-red-500 border border-red-500/30' : (fight as any).upsetRisk === 'medium' ? 'bg-yellow-500/20 text-yellow-500 border border-yellow-500/30' : 'bg-green-500/20 text-green-500 border border-green-500/30'}`}>
+                      Risk: {(fight as any).upsetRisk}
+                    </span>
+                  )}
+                  {(fight as any).valueBet && (fight as any).valueBet !== 'none' && (
+                    <span className="text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wide bg-primary/20 text-primary border border-primary/30">
+                      Value: {(fight as any).valueBet}
+                    </span>
+                  )}
+                  {(fight as any).keyFactor && (
+                    <span className="text-[10px] italic text-muted-foreground w-full block mt-1">
+                      <span className="font-semibold not-italic">Key Factor:</span> {(fight as any).keyFactor}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>

@@ -19,7 +19,7 @@ app.setSerializerCompiler(serializerCompiler);
 
 // Register Plugins
 await app.register(cors, {
-    origin: '*', // Adjust for prod
+    origin: process.env.FRONTEND_URL || '*', // Fallback for safety if not set, but relies on env
 });
 
 await app.register(swagger, {
@@ -50,8 +50,8 @@ app.get('/health', async () => {
 const start = async () => {
     try {
         await app.listen({ port: env.PORT, host: '0.0.0.0' });
-        console.log(\ Server running at http://localhost:\);
-        console.log(\ Docs available at http://localhost:\/docs);
+        console.log(`Server running at http://localhost:${env.PORT}`);
+        console.log(`Docs available at http://localhost:${env.PORT}/docs`);
     } catch (err) {
         app.log.error(err);
         process.exit(1);

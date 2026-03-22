@@ -58,19 +58,55 @@ export class PredictionController {
     }
 
     static async getHistory(req: FastifyRequest, reply: FastifyReply) {
-        // Hierarchical fetch: Models -> Events -> Counts
-        const models = await prisma.aIModel.findMany({
+        // Event-centric shape: events[] each with predictions grouped by model.
+        // This is what History.tsx renders directly.
+        const events = await prisma.event.findMany({
+            orderBy: { date: 'desc' },
             include: {
                 batches: {
                     include: {
-                        event: true,
-                        _count: { select: { predictions: true } }
+                        model: true,
+                        predictions: {
+                            include: {
+                                fight: {
+                                    include: { fighterA: true, fighterB: true },
+                                },
+                            },
+                        },
                     },
-                    orderBy: { timestamp: 'desc' }
-                }
-            }
+                    orderBy: { timestamp: 'desc' },
+                },
+            },
         });
-        return models;
+
+        // Map into the PredictionEvent shape the frontend consumes
+        const history = events.map(event => ({
+            id: event.id,
+            name: event.name,
+            date: event.date.toISOString().split('T')[0],
+            status: event.status,
+            runId: event.batches[0]?.id ?? null,
+            predictions: event.batches.map(batch => ({
+                modelId: batch.model.id,
+                modelName: batch.model.name,
+                batchId: batch.id,
+                fights: batch.predictions.map(p => ({
+                    fightId: p.fightId,
+                    fighterA: p.fight.fighterA.name,
+                    fighterB: p.fight.fighterB.name,
+                    winner: p.winner,
+                    method: p.method,
+                    confidence: p.confidence,
+                    reasoning: p.reasoning,
+                    upsetRisk: p.upsetRisk,
+                    valueBet: p.valueBet,
+                    keyFactor: p.keyFactor,
+                    isCorrect: p.isCorrect,
+                })),
+            })),
+        }));
+
+        return history;
     }
 
     static async getEvents(req: FastifyRequest, reply: FastifyReply) {
@@ -104,7 +140,11 @@ export class PredictionController {
 
         const fights = await prisma.fight.findMany({
             where: { eventId },
-            orderBy: { id: 'asc' }
+            orderBy: { id: 'asc' },
+            include: {
+                fighterA: { select: { id: true, name: true } },
+                fighterB: { select: { id: true, name: true } },
+            },
         });
 
         return fights;

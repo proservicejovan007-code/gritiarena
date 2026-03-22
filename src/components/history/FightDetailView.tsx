@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowLeft, User, Swords, Target, Zap, AlertTriangle, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MOCK_FIGHTERS } from "@/data/mock";
 import type { FightPrediction } from "@/types";
 
 interface FightDetailViewProps {
@@ -10,8 +9,9 @@ interface FightDetailViewProps {
     onBack: () => void;
 }
 
-function FighterPanel({ name, side }: { name: string; side: "left" | "right" }) {
-    const fighter = MOCK_FIGHTERS.find((f) => f.name === name);
+function FighterPanel({ name, side, fight }: { name: string; side: "left" | "right"; fight: FightPrediction }) {
+    const snapshot = (fight as any).inputSnapshot;
+    const fighter = side === "left" ? snapshot?.fighterA : snapshot?.fighterB;
     const s = fighter?.stats;
 
     return (
@@ -138,8 +138,8 @@ export function FightDetailView({ fight, modelName, onBack }: FightDetailViewPro
 
             {/* Fighter Panels Side by Side */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <FighterPanel name={fight.fighterA} side="left" />
-                <FighterPanel name={fight.fighterB} side="right" />
+                <FighterPanel name={fight.fighterA} side="left" fight={fight} />
+                <FighterPanel name={fight.fighterB} side="right" fight={fight} />
             </div>
 
             {/* AI Prediction Output */}

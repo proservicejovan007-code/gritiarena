@@ -1,28 +1,20 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Shield, Search, ChevronRight, Cpu } from "lucide-react";
+import { Shield, Search, ChevronRight, Cpu, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MOCK_HISTORY } from "@/data/mock";
+import { useArenaStore } from "@/stores/arenaStore";
 import type { PredictionEvent, FightPrediction, ModelPrediction } from "@/types";
 import { EventCard } from "@/components/history/EventCard";
 import { FightListItem } from "@/components/history/FightListItem";
 import { FightDetailView } from "@/components/history/FightDetailView";
 
-/**
- * IMPORTANT:
- * This screen must never allow edit functionality.
- * Backend must enforce immutability at DB level.
- *
- * BACKEND INTEGRATION POINT
- * Endpoint: GET /api/history
- * Expected payload: { filters?: { model?: string, search?: string } }
- * Expected response: { events: PredictionEvent[] }
- */
-
 type DrillLevel = "events" | "fights" | "detail";
 
 const History = () => {
+  const { history, loadingHistory, fetchHistory } = useArenaStore();
+
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<PredictionEvent | null>(null);
@@ -30,70 +22,72 @@ const History = () => {
   const [selectedFight, setSelectedFight] = useState<FightPrediction | null>(null);
   const [drillLevel, setDrillLevel] = useState<DrillLevel>("events");
 
+  // Fetch history on mount
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
   // Get all unique models across all events
   const allModels = useMemo(() => {
     const modelMap = new Map<string, string>();
-    MOCK_HISTORY.forEach((evt) => {
-      evt.predictions.forEach((pred) => {
+    history.forEach((evt: any) => {
+      evt.predictions?.forEach((pred: any) => {
         modelMap.set(pred.modelId, pred.modelName);
       });
     });
     return Array.from(modelMap.entries()).map(([id, name]) => ({ id, name }));
-  }, []);
+  }, [history]);
 
-  // Filter events
+  // Filter + sort events
   const filteredEvents = useMemo(() => {
-    let events = [...MOCK_HISTORY];
+    let events = [...history] as PredictionEvent[];
 
     if (searchTerm) {
-      events = events.filter((e) => e.name.toLowerCase().includes(searchTerm.toLowerCase()));
+      events = events.filter((e) =>
+        e.name.toLowerCase().includes(searchTerm.toLowerCase())
+      );
     }
 
     if (selectedModelId) {
       events = events.filter((e) =>
-        e.predictions.some((p) => p.modelId === selectedModelId)
+        e.predictions?.some((p: any) => p.modelId === selectedModelId)
       );
     }
 
-    // Sort newest first
-    return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [searchTerm, selectedModelId]);
+    return events.sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
+  }, [history, searchTerm, selectedModelId]);
 
   // Drill into an event
   const selectEvent = (evt: PredictionEvent) => {
     setSelectedEvent(evt);
-    // If a model is selected, show that model's fights directly
     if (selectedModelId) {
-      const modelPred = evt.predictions.find((p) => p.modelId === selectedModelId);
+      const modelPred = evt.predictions?.find((p: any) => p.modelId === selectedModelId);
       if (modelPred) {
-        setSelectedModelPrediction(modelPred);
+        setSelectedModelPrediction(modelPred as ModelPrediction);
         setDrillLevel("fights");
         return;
       }
     }
-    // If only one model, auto-select it
-    if (evt.predictions.length === 1) {
-      setSelectedModelPrediction(evt.predictions[0]);
+    if (evt.predictions?.length === 1) {
+      setSelectedModelPrediction(evt.predictions[0] as ModelPrediction);
       setDrillLevel("fights");
       return;
     }
-    // Otherwise show model selection for this event
     setSelectedModelPrediction(null);
     setDrillLevel("fights");
   };
 
-  // Select a model's prediction within an event
   const selectModelPrediction = (pred: ModelPrediction) => {
     setSelectedModelPrediction(pred);
   };
 
-  // Drill into a specific fight
   const selectFight = (fight: FightPrediction) => {
     setSelectedFight(fight);
     setDrillLevel("detail");
   };
 
-  // Navigation
   const goBackToEvents = () => {
     setSelectedEvent(null);
     setSelectedModelPrediction(null);
@@ -106,7 +100,6 @@ const History = () => {
     setDrillLevel("fights");
   };
 
-  // Breadcrumb
   const breadcrumb = (
     <div className="arena-breadcrumb">
       <span
@@ -145,8 +138,20 @@ const History = () => {
           <h1 className="arena-page-title">History</h1>
           <p className="arena-page-subtitle">Immutable prediction ledger. Read-only.</p>
         </div>
-        <div className="arena-badge-success">
-          <Shield className="w-3 h-3" /> Verified Immutable
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-xs"
+            onClick={() => fetchHistory()}
+            disabled={loadingHistory}
+          >
+            <RefreshCw className={`w-3 h-3 ${loadingHistory ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+          <div className="arena-badge-success">
+            <Shield className="w-3 h-3" /> Verified Immutable
+          </div>
         </div>
       </div>
 
@@ -154,32 +159,36 @@ const History = () => {
       {breadcrumb}
 
       {/* Model filter pills */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs text-muted-foreground font-medium mr-1">Model:</span>
-        <button
-          onClick={() => setSelectedModelId(null)}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${!selectedModelId
-              ? "bg-primary/15 text-primary border border-primary/20"
-              : "bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground border border-transparent"
-            }`}
-        >
-          All
-        </button>
-        {allModels.map((m) => (
+      {allModels.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-foreground font-medium mr-1">Model:</span>
           <button
-            key={m.id}
-            onClick={() => setSelectedModelId(selectedModelId === m.id ? null : m.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${selectedModelId === m.id
+            onClick={() => setSelectedModelId(null)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
+              !selectedModelId
                 ? "bg-primary/15 text-primary border border-primary/20"
                 : "bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground border border-transparent"
-              }`}
+            }`}
           >
-            <span className="flex items-center gap-1.5">
-              <Cpu className="w-3 h-3" /> {m.name}
-            </span>
+            All
           </button>
-        ))}
-      </div>
+          {allModels.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => setSelectedModelId(selectedModelId === m.id ? null : m.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
+                selectedModelId === m.id
+                  ? "bg-primary/15 text-primary border border-primary/20"
+                  : "bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground border border-transparent"
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <Cpu className="w-3 h-3" /> {m.name}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {/* Level 1: Event List */}
@@ -203,10 +212,15 @@ const History = () => {
               />
             </div>
 
-            {/* Event Grid */}
-            {filteredEvents.length === 0 ? (
+            {loadingHistory ? (
               <div className="text-center py-16 text-muted-foreground text-sm">
-                No events match your filters.
+                Loading prediction history...
+              </div>
+            ) : filteredEvents.length === 0 ? (
+              <div className="text-center py-16 text-muted-foreground text-sm">
+                {history.length === 0
+                  ? "No prediction history yet. Run the Arena to generate predictions."
+                  : "No events match your filters."}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -229,7 +243,7 @@ const History = () => {
           </motion.div>
         )}
 
-        {/* Level 2: Fight List (within selected event) */}
+        {/* Level 2: Fight List */}
         {drillLevel === "fights" && selectedEvent && (
           <motion.div
             key="fights"
@@ -239,7 +253,6 @@ const History = () => {
             transition={{ duration: 0.2 }}
             className="space-y-4"
           >
-            {/* Event metadata */}
             <div className="arena-card">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div>
@@ -252,7 +265,7 @@ const History = () => {
                 </div>
                 <div>
                   <span className="arena-label">Run ID</span>
-                  <p className="arena-value font-mono text-xs break-all">{selectedEvent.runId}</p>
+                  <p className="arena-value font-mono text-xs break-all">{(selectedEvent as any).runId}</p>
                 </div>
                 <div>
                   <span className="arena-label">Status</span>
@@ -261,17 +274,18 @@ const History = () => {
               </div>
             </div>
 
-            {/* Model selector tabs (if event has multiple models and no model filter) */}
-            {!selectedModelId && selectedEvent.predictions.length > 1 && (
+            {/* Model selector tabs */}
+            {!selectedModelId && (selectedEvent.predictions?.length ?? 0) > 1 && (
               <div className="flex gap-2 flex-wrap">
-                {selectedEvent.predictions.map((pred) => (
+                {selectedEvent.predictions?.map((pred: any) => (
                   <button
                     key={pred.modelId}
-                    onClick={() => selectModelPrediction(pred)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${selectedModelPrediction?.modelId === pred.modelId
+                    onClick={() => selectModelPrediction(pred as ModelPrediction)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                      selectedModelPrediction?.modelId === pred.modelId
                         ? "bg-primary/15 text-primary border border-primary/20"
                         : "bg-secondary/50 text-muted-foreground hover:bg-secondary border border-transparent"
-                      }`}
+                    }`}
                   >
                     {pred.modelName}
                   </button>
@@ -284,14 +298,14 @@ const History = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="arena-section-title mb-0">
-                    {selectedModelPrediction.modelName} — {selectedModelPrediction.fights.length} fights
+                    {selectedModelPrediction.modelName} — {selectedModelPrediction.fights?.length} fights
                   </h3>
                   <span className="arena-badge-muted text-[9px]">
                     Batch: {selectedModelPrediction.batchId}
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  {selectedModelPrediction.fights.map((fight, i) => (
+                  {selectedModelPrediction.fights?.map((fight: any, i: number) => (
                     <FightListItem
                       key={fight.fightId}
                       fight={fight}

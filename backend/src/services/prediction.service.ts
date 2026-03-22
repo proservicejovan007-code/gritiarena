@@ -54,16 +54,23 @@ export class PredictionService {
                                 timestamp: new Date().toISOString(),
                             };
 
-                            // Call LLM
-                            const result = await LLMService.predict(
-                                fight.fighterA,
-                                fight.fighterB,
-                                batch.prompt.template,
-                                batch.model.key
-                            );
+                            // Call LLM with 45s timeout
+                            const result = await Promise.race([
+                                LLMService.predict(
+                                    fight.fighterA,
+                                    fight.fighterB,
+                                    batch.prompt.template,
+                                    batch.model.key,
+                                    snapshot
+                                ),
+                                new Promise<any>((_, reject) => 
+                                    setTimeout(() => reject(new Error('LLM timeout')), 45000)
+                                )
+                            ]);
 
                             // Save Prediction (Immutable)
-                            await prisma.prediction.create({
+                            await prisma.prediction.create(
+                                {
                                 data: {
                                     batchId: batch.id,
                                     fightId: fight.id,
@@ -71,15 +78,31 @@ export class PredictionService {
                                     method: result.method,
                                     confidence: result.confidence,
                                     reasoning: result.reasoning,
+                                    upsetRisk: result.upset_risk,
+                                    valueBet:  result.value_bet,
+                                    keyFactor: result.key_factor,
                                     inputSnapshot: snapshot, // JSONB
-                                }
+                                },
                             });
 
                             console.log(`[Batch ${batch.id}] Predicted fight ${fight.id}: ${result.winner}`);
                         } catch (err: any) {
                             console.error(`[Batch ${batch.id}] Failed fight ${fight.id}:`, err);
-                            // We log error but continue batch? Or mark batch as partial?
-                            // For v1, let's just log.
+                            // Create an ERROR stub prediction so it tracks as failed
+                            await prisma.prediction.create({
+                                data: {
+                                    batchId: batch.id,
+                                    fightId: fight.id,
+                                    winner: 'ERROR',
+                                    method: 'ERROR',
+                                    confidence: 0,
+                                    reasoning: `Prediction failed: ${err.message || 'Unknown error'}`,
+                                    upsetRisk: 'high',
+                                    valueBet: 'none',
+                                    keyFactor: 'Execution Failure',
+                                    inputSnapshot: { error: err.message, timestamp: new Date().toISOString() },
+                                },
+                            });
                         }
                     })
                 )
